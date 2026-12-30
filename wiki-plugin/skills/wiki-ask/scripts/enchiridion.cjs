@@ -31782,7 +31782,7 @@ function failureMessage(err) {
 }
 
 // src/version.ts
-var PluginVersion = true ? "0.28.0" : "0.0.0-dev";
+var PluginVersion = true ? "0.29.0" : "0.0.0-dev";
 
 // src/pagecommand.ts
 var import_node_fs6 = __toESM(require("node:fs"), 1);
@@ -46802,13 +46802,16 @@ function buildNavBar(htmlPath, wikiTitle, mode) {
 </nav>`;
 }
 function buildDocument(title, style, body) {
+  const head = [
+    `<meta charset="utf-8">`,
+    `<meta name="viewport" content="width=device-width, initial-scale=1">`,
+    `<title>${escHtml(title)}</title>`,
+    ...style === null ? [] : [style]
+  ].join("\n");
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escHtml(title)}</title>
-${style}
+${head}
 </head>
 <body>
 ${body}
@@ -46816,7 +46819,7 @@ ${body}
 </html>`;
 }
 function buildHtmlShell(parts, assetsRoot) {
-  const style = `<link rel="stylesheet" href="${escHtml(assetsRoot)}/${STYLESHEET_FILE}">`;
+  const style = assetsRoot === null ? null : `<link rel="stylesheet" href="${escHtml(assetsRoot)}/${STYLESHEET_FILE}">`;
   return buildDocument(parts.title, style, `${parts.nav}
 ${parts.main}`);
 }
@@ -46941,16 +46944,19 @@ function* renderPageParts(pages, meta, opts = {}, mode = "multi-page") {
     };
   }
 }
-function* shellPages(parts) {
+function* shellPages(parts, noCss = false) {
   for (const { path: htmlPath, parts: pageParts } of parts) {
     yield {
       path: htmlPath,
-      content: buildHtmlShell(pageParts, assetsRootFor(htmlPath))
+      content: buildHtmlShell(
+        pageParts,
+        noCss ? null : assetsRootFor(htmlPath)
+      )
     };
   }
 }
 function* renderPages(pages, meta, opts = {}) {
-  yield* shellPages(renderPageParts(pages, meta, opts));
+  yield* shellPages(renderPageParts(pages, meta, opts), opts.noCss === true);
 }
 
 // src/exportaggregate.ts
@@ -47080,7 +47086,10 @@ function* renderAggregateParts(pages, meta, opts = {}, mode = "multi-page") {
   }
 }
 function* renderAggregatePages(pages, meta, opts = {}) {
-  yield* shellPages(renderAggregateParts(pages, meta, opts));
+  yield* shellPages(
+    renderAggregateParts(pages, meta, opts),
+    opts.noCss === true
+  );
 }
 
 // src/exportsingle.ts
@@ -47386,6 +47395,7 @@ async function runExport2(root, opts) {
   const singleFile = opts.singleFile ?? false;
   const allowDirty = opts.allowDirty ?? false;
   const force = opts.force ?? false;
+  const noCss = opts.noCss ?? false;
   const starters = opts.starters ?? [];
   const title = resolveExportTitle(root, opts.title);
   const startPageRef = resolveExportStartPage(root, opts.startPage);
@@ -47449,7 +47459,8 @@ async function runExport2(root, opts) {
     includeRaw,
     starters,
     title,
-    startPage: startPageRef
+    startPage: startPageRef,
+    noCss
   };
   const meta = buildExportMeta(
     pagesMap,
@@ -47502,11 +47513,13 @@ async function runExport2(root, opts) {
   try {
     writeTempSite(tempDir, allPages());
     for (const ref of copiedRawRefs) copyRawAssetIn(tempDir, root, ref);
-    writeFileIn(
-      tempDir,
-      `${STYLESHEET_DIR}/${STYLESHEET_FILE}`,
-      EXPORT_STYLESHEET
-    );
+    if (!noCss) {
+      writeFileIn(
+        tempDir,
+        `${STYLESHEET_DIR}/${STYLESHEET_FILE}`,
+        EXPORT_STYLESHEET
+      );
+    }
     if (import_node_fs25.default.existsSync(outDir)) {
       import_node_fs25.default.rmSync(outDir, { recursive: true, force: true });
     }
@@ -47580,6 +47593,9 @@ function registerExportCommands(program2) {
   program2.command("export").description("Produce a static HTML site from the vault").option(
     "--single-file",
     `write one self-contained HTML file instead of a directory tree (--out names that file, default: ${SINGLE_FILE_DEFAULT_NAME} at the vault root)`
+  ).option(
+    "--no-css",
+    "omit the toolkit stylesheet and its links; whole-vault (multi-page) export only"
   ).option("--out <path>", "output directory, or file under --single-file").option("--raw", "include raw/ section").option("--force", "overwrite non-empty output directory").option("--allow-dirty", "skip dirty-tree check").option(
     "--title <title>",
     "wiki title for this run only (default: the saved title, else the vault directory name)"
@@ -47603,6 +47619,12 @@ function registerExportCommands(program2) {
       if (cmd.args.length > 0) {
         failBadInvocation(
           `export takes no positional arguments, got "${cmd.args[0]}"`
+        );
+      }
+      const noCss = opts.css === false;
+      if (noCss && opts.singleFile) {
+        failBadInvocation(
+          "--no-css and --single-file cannot combine: --single-file inlines the toolkit CSS by design; --no-css applies to whole-vault (multi-page) export only"
         );
       }
       const root = resolveRoot();
@@ -47654,6 +47676,7 @@ function registerExportCommands(program2) {
         await runExport2(root, {
           out: outPath,
           singleFile: opts.singleFile,
+          noCss,
           raw: opts.raw,
           force: opts.force,
           allowDirty: opts.allowDirty,
