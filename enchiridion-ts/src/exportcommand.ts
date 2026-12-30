@@ -116,6 +116,10 @@ export function registerExportCommands(program: Command): void {
       "--single-file",
       `write one self-contained HTML file instead of a directory tree (--out names that file, default: ${SINGLE_FILE_DEFAULT_NAME} at the vault root)`,
     )
+    .option(
+      "--no-css",
+      "omit the toolkit stylesheet and its links; whole-vault (multi-page) export only",
+    )
     .option("--out <path>", "output directory, or file under --single-file")
     .option("--raw", "include raw/ section")
     .option("--force", "overwrite non-empty output directory")
@@ -148,6 +152,9 @@ export function registerExportCommands(program: Command): void {
       async (
         opts: {
           singleFile?: boolean;
+          /** Commander's negated spelling of --no-css: present as `false`,
+           *  absent as `true`. */
+          css?: boolean;
           out?: string;
           raw?: boolean;
           force?: boolean;
@@ -166,6 +173,14 @@ export function registerExportCommands(program: Command): void {
         if (cmd.args.length > 0) {
           failBadInvocation(
             `export takes no positional arguments, got "${cmd.args[0]}"`,
+          );
+        }
+        const noCss = opts.css === false;
+        // Refused before any export work: a pipeline passing both would
+        // otherwise look like it succeeded while shipping styled output.
+        if (noCss && opts.singleFile) {
+          failBadInvocation(
+            "--no-css and --single-file cannot combine: --single-file inlines the toolkit CSS by design; --no-css applies to whole-vault (multi-page) export only",
           );
         }
         const root = resolveRoot();
@@ -235,6 +250,7 @@ export function registerExportCommands(program: Command): void {
           await runExport(root, {
             out: outPath,
             singleFile: opts.singleFile,
+            noCss,
             raw: opts.raw,
             force: opts.force,
             allowDirty: opts.allowDirty,

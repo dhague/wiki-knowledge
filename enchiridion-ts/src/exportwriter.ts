@@ -55,6 +55,10 @@ export interface ExportWriterOptions {
   /** Start page for this run only; unset takes the vault's saved start page,
    *  or failing that none (see resolveExportStartPage). */
   startPage?: string;
+  /** Omit the toolkit stylesheet: no `assets/style.css`, no `<link>` on any
+   *  page. Multi-page only — `--single-file` inlines its CSS by design, and the
+   *  CLI refuses the combination. Default false. */
+  noCss?: boolean;
 }
 
 export class ExportDirtyError extends Error {
@@ -259,6 +263,7 @@ export async function runExport(
   const singleFile = opts.singleFile ?? false;
   const allowDirty = opts.allowDirty ?? false;
   const force = opts.force ?? false;
+  const noCss = opts.noCss ?? false;
   const starters = opts.starters ?? [];
   // The one place a vault-derived wiki title is resolved: flag → config →
   // directory name. Everything downstream reads the result, never the inputs.
@@ -341,6 +346,7 @@ export async function runExport(
     starters,
     title,
     startPage: startPageRef,
+    noCss,
   };
   // A one-file export omits raw assets, so they are not part of the set it
   // carries; multi-page writes them and counts them as carried.
@@ -413,11 +419,13 @@ export async function runExport(
     for (const ref of copiedRawRefs) copyRawAssetIn(tempDir, root, ref);
     // Site-relative paths here are always "/"-separated, whichever platform we
     // are on.
-    writeFileIn(
-      tempDir,
-      `${STYLESHEET_DIR}/${STYLESHEET_FILE}`,
-      EXPORT_STYLESHEET,
-    );
+    if (!noCss) {
+      writeFileIn(
+        tempDir,
+        `${STYLESHEET_DIR}/${STYLESHEET_FILE}`,
+        EXPORT_STYLESHEET,
+      );
+    }
 
     if (fs.existsSync(outDir)) {
       fs.rmSync(outDir, { recursive: true, force: true });

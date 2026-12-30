@@ -4573,6 +4573,53 @@ test("export: refuses a stray positional argument, naming it", async () => {
   assert.ok(stderr.includes('"nonsense"'), stderr);
 });
 
+// ---------------------------------------------------------------------------
+// export: --no-css
+// ---------------------------------------------------------------------------
+
+test("export --no-css --single-file: exits 2 naming both flags, writes nothing", async () => {
+  const root = await buildCommittedVault();
+  const { status, stdout, stderr } = await runEnv(
+    ["export", "--no-css", "--single-file"],
+    { cwd: root, env: { VAULT: root } },
+  );
+  assert.equal(status, 2, stderr);
+  assert.equal(stdout, "");
+  assert.ok(stderr.includes("--no-css"), stderr);
+  assert.ok(stderr.includes("--single-file"), stderr);
+  assert.ok(
+    !fs.existsSync(path.join(root, "wiki.html")) &&
+      !fs.existsSync(path.join(root, "web")),
+    "a refused combination writes no output",
+  );
+});
+
+test("export --no-css: a multi-page export carrying no toolkit stylesheet", async () => {
+  const root = await buildCommittedVault();
+  const { status, stderr } = await runEnv(["export", "--no-css"], {
+    cwd: root,
+    env: { VAULT: root },
+  });
+  assert.equal(status, 0, stderr);
+
+  assert.ok(
+    !fs.existsSync(path.join(root, "web", "assets")),
+    "no assets directory",
+  );
+  const idx = fs.readFileSync(path.join(root, "web", "index.html"), "utf8");
+  assert.ok(!idx.includes("<link"), "no stylesheet link on the front page");
+  assert.ok(
+    idx.includes('class="wiki-nav"'),
+    "semantic markup stays for a host stylesheet",
+  );
+});
+
+test("export --help: lists --no-css", async () => {
+  const { status, stdout } = await run(["export", "--help"]);
+  assert.equal(status, 0);
+  assert.ok(stdout.includes("--no-css"), stdout);
+});
+
 test("export --starters: a ref after the variadic option is not a stray operand", async () => {
   const root = await buildCommittedVault();
   const { status, stderr } = await runEnv(

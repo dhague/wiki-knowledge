@@ -812,6 +812,53 @@ test("buildDocument: the skeleton both output shapes share", () => {
   assert.ok(html.includes("<body>\n<p>Body</p>\n</body>"));
 });
 
+test("buildDocument: a null style leaves no line behind", () => {
+  const html = buildDocument("A Title", null, "<p>Body</p>");
+  assert.ok(html.startsWith("<!DOCTYPE html>"));
+  assert.ok(html.includes(VIEWPORT_META));
+  assert.ok(
+    html.includes("<title>A Title</title>\n</head>"),
+    "the head line goes with the element, leaving no blank-line residue",
+  );
+  assert.ok(!html.includes("null"));
+});
+
+test("buildHtmlShell: a null assetsRoot omits the stylesheet link entirely", () => {
+  const html = buildHtmlShell(
+    { title: "A Title", nav: "<nav>N</nav>", main: "<p>M</p>" },
+    null,
+  );
+  assert.ok(!html.includes("<link"), "no stylesheet link element");
+  assert.ok(
+    html.includes("<title>A Title</title>\n</head>"),
+    "no blank line where the link used to be",
+  );
+  assert.ok(html.includes("<nav>N</nav>"));
+  assert.ok(html.includes("<p>M</p>"));
+});
+
+test("renderPages: noCss omits the stylesheet link from every page", () => {
+  const rendered = collectPages(wikiPages, {
+    title: "Test Vault",
+    noCss: true,
+  });
+  assert.ok(rendered.size > 0, "fixture should render pages");
+  for (const [path, html] of rendered) {
+    assert.ok(
+      !html.includes("<link"),
+      `page ${path} should carry no stylesheet link`,
+    );
+    assert.ok(
+      html.includes("</title>\n</head>"),
+      `page ${path} head should close cleanly without the link`,
+    );
+    assert.ok(
+      html.includes('class="wiki-nav"'),
+      `page ${path} keeps the semantic markup a host can style`,
+    );
+  }
+});
+
 // ---------------------------------------------------------------------------
 // 8. Single-file link seam — section ids and #fragment hrefs
 // ---------------------------------------------------------------------------
