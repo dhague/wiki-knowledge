@@ -38,7 +38,7 @@ export interface StarterEntry {
   annotation?: string;
 }
 
-/** Options controlling which subtrees are included in the export. */
+/** Options controlling an export's contents and presentation. */
 export interface ExportOptions {
   /** Include raw/ pages in the exported set; default false. */
   includeRaw?: boolean;
@@ -51,6 +51,10 @@ export interface ExportOptions {
   /** Normalised vault-relative ref of the page filling the front page;
    *  undefined means none. */
   startPage?: string;
+  /** Omit the toolkit stylesheet from the multi-page shell — no `<link>` on any
+   *  page. The single-file pass never reads it: that mode inlines its CSS by
+   *  design, and the CLI refuses `--no-css` beside `--single-file`. */
+  noCss?: boolean;
 }
 
 /** The nav title when the caller has no vault to name. */

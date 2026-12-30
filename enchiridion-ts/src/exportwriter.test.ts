@@ -260,23 +260,29 @@ test("runExport: starters override front page get-started block", async () => {
 // runExport — mobile-responsive output
 // ---------------------------------------------------------------------------
 
-/** Every .html file under `outDir`, as [output-relative path, content]. */
-function readHtmlTree(outDir: string): Array<[string, string]> {
-  const found: Array<[string, string]> = [];
-  const walk = (dir: string): void => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const abs = path.join(dir, entry.name);
+/** Every file under `dir`, as [relative path, bytes]. */
+function readAllFiles(dir: string): Array<[string, Buffer]> {
+  const found: Array<[string, Buffer]> = [];
+  const walk = (current: string): void => {
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      const abs = path.join(current, entry.name);
       if (entry.isDirectory()) walk(abs);
-      else if (entry.name.endsWith(".html")) {
+      else
         found.push([
-          path.relative(outDir, abs).split(path.sep).join("/"),
-          fs.readFileSync(abs, "utf8"),
+          path.relative(dir, abs).split(path.sep).join("/"),
+          fs.readFileSync(abs),
         ]);
-      }
     }
   };
-  walk(outDir);
+  walk(dir);
   return found;
+}
+
+/** Every .html file under `outDir`, as [output-relative path, content]. */
+function readHtmlTree(outDir: string): Array<[string, string]> {
+  return readAllFiles(outDir)
+    .filter(([rel]) => rel.endsWith(".html"))
+    .map(([rel, bytes]) => [rel, bytes.toString("utf8")]);
 }
 
 /** Vault with a raw document too, for the --raw assertions. */
@@ -304,17 +310,9 @@ test("runExport: writes the shared stylesheet once, at the output root", async (
     "stylesheet should carry the sticky-nav supplement",
   );
 
-  const cssFiles: string[] = [];
-  const walk = (dir: string): void => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const abs = path.join(dir, entry.name);
-      if (entry.isDirectory()) walk(abs);
-      else if (entry.name.endsWith(".css")) {
-        cssFiles.push(path.relative(outDir, abs).split(path.sep).join("/"));
-      }
-    }
-  };
-  walk(outDir);
+  const cssFiles = readAllFiles(outDir)
+    .filter(([rel]) => rel.endsWith(".css"))
+    .map(([rel]) => rel);
   assert.deepEqual(cssFiles, ["assets/style.css"]);
 });
 
@@ -373,6 +371,90 @@ test("runExport: no page inlines the framework CSS", async () => {
       !html.includes("<style"),
       `${rel} must link the shared stylesheet, not inline it`,
     );
+  }
+});
+
+// ---------------------------------------------------------------------------
+// runExport — --no-css
+// ---------------------------------------------------------------------------
+
+test("runExport: --no-css writes no assets directory and no page links the stylesheet", async () => {
+  const root = tmpDir();
+  await setupVaultWithRaw(root);
+  const outDir = path.join(root, "web");
+  await runExport(root, {
+    out: outDir,
+    allowDirty: true,
+    raw: true,
+    noCss: true,
+  });
+
+  assert.ok(
+    !fs.existsSync(path.join(outDir, "assets")),
+    "the stylesheet's directory must not appear when it would hold nothing",
+  );
+  for (const [rel, html] of readHtmlTree(outDir)) {
+    assert.ok(
+      !html.includes("<link"),
+      `${rel} should carry no toolkit stylesheet link`,
+    );
+    assert.ok(!html.includes("Sakura"), `${rel} should carry no toolkit CSS`);
+    assert.ok(
+      html.includes('class="wiki-nav"'),
+      `${rel} keeps the semantic markup a host can style`,
+    );
+  }
+});
+
+test("runExport: --no-css is byte-identical to the default export apart from the stylesheet and its link", async () => {
+  const root = tmpDir();
+  await setupVaultWithRaw(root);
+  fs.mkdirSync(path.join(root, "raw", "reports"), { recursive: true });
+  fs.writeFileSync(path.join(root, "raw", "reports", "probe.png"), PNG_BYTES);
+  await commitAll(root, "add binary raw asset");
+
+  const plain = path.join(root, "web-plain");
+  const stripped = path.join(root, "web-nocss");
+  await runExport(root, { out: plain, allowDirty: true, raw: true });
+  await runExport(root, {
+    out: stripped,
+    allowDirty: true,
+    raw: true,
+    noCss: true,
+  });
+
+  const plainTree = readAllFiles(plain);
+  const strippedTree = readAllFiles(stripped);
+  assert.deepEqual(
+    strippedTree.map(([rel]) => rel).sort(),
+    plainTree
+      .map(([rel]) => rel)
+      .sort()
+      .filter((rel) => rel !== "assets/style.css"),
+    "the only file difference is the stylesheet",
+  );
+
+  const strippedByName = new Map(strippedTree);
+  const linkLine = /<link rel="stylesheet" href="[^"]*">\n/;
+  for (const [rel, bytes] of plainTree) {
+    if (rel === "assets/style.css") continue;
+    const other = strippedByName.get(rel);
+    assert.ok(other, `${rel} should be present in the --no-css export`);
+    if (rel.endsWith(".html")) {
+      const styled = bytes.toString("utf8");
+      const match = linkLine.exec(styled);
+      assert.ok(match, `${rel} should carry exactly the stylesheet link line`);
+      assert.equal(
+        other.toString("utf8"),
+        styled.replace(linkLine, ""),
+        `${rel} should differ from the default export only by the link line`,
+      );
+    } else {
+      assert.ok(
+        bytes.equals(other),
+        `${rel} should be byte-identical to the default export`,
+      );
+    }
   }
 });
 

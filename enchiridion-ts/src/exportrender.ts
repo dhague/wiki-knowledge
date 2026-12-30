@@ -546,23 +546,27 @@ export function buildNavBar(
 
 /**
  * The skeleton every exported document shares: one HTML file, a title, the
- * viewport meta, one source of styling, and a body.
+ * viewport meta, and a body.
  *
- * `style` is a whole element (`<link …>` or `<style>…</style>`): the two output
- * shapes carry different styling, not merely a different spelling of it.
+ * `style` is a whole element (`<link …>` or `<style>…</style>`), or null to
+ * carry no styling at all — the head line goes with the element, leaving no
+ * blank-line residue.
  */
 export function buildDocument(
   title: string,
-  style: string,
+  style: string | null,
   body: string,
 ): string {
+  const head = [
+    `<meta charset="utf-8">`,
+    `<meta name="viewport" content="width=device-width, initial-scale=1">`,
+    `<title>${escHtml(title)}</title>`,
+    ...(style === null ? [] : [style]),
+  ].join("\n");
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escHtml(title)}</title>
-${style}
+${head}
 </head>
 <body>
 ${body}
@@ -573,10 +577,17 @@ ${body}
 /**
  * Wrap a page's parts in a complete document, pointing it at the shared
  * stylesheet at its own depth — the multi-page shape. `assetsRoot` is the
- * relative path to the `assets/` directory (see [assetsRootFor]).
+ * relative path to the `assets/` directory (see [assetsRootFor]), or null when
+ * the run omits the toolkit stylesheet.
  */
-export function buildHtmlShell(parts: PageParts, assetsRoot: string): string {
-  const style = `<link rel="stylesheet" href="${escHtml(assetsRoot)}/${STYLESHEET_FILE}">`;
+export function buildHtmlShell(
+  parts: PageParts,
+  assetsRoot: string | null,
+): string {
+  const style =
+    assetsRoot === null
+      ? null
+      : `<link rel="stylesheet" href="${escHtml(assetsRoot)}/${STYLESHEET_FILE}">`;
   return buildDocument(parts.title, style, `${parts.nav}\n${parts.main}`);
 }
 
@@ -803,15 +814,20 @@ export function* renderPageParts(
 /**
  * Wrap a stream of page parts in the multi-page shape: the shared shell, pointed
  * at the shared stylesheet at that page's own depth. The one place that shape is
- * spelled, so the per-page and aggregate passes cannot drift.
+ * spelled, so the per-page and aggregate passes cannot drift. `noCss` omits the
+ * stylesheet and every reference to it.
  */
 export function* shellPages(
   parts: Iterable<RenderedParts>,
+  noCss = false,
 ): Generator<RenderedPage> {
   for (const { path: htmlPath, parts: pageParts } of parts) {
     yield {
       path: htmlPath,
-      content: buildHtmlShell(pageParts, assetsRootFor(htmlPath)),
+      content: buildHtmlShell(
+        pageParts,
+        noCss ? null : assetsRootFor(htmlPath),
+      ),
     };
   }
 }
@@ -825,5 +841,5 @@ export function* renderPages(
   meta: ExportMeta,
   opts: ExportOptions = {},
 ): Generator<RenderedPage> {
-  yield* shellPages(renderPageParts(pages, meta, opts));
+  yield* shellPages(renderPageParts(pages, meta, opts), opts.noCss === true);
 }

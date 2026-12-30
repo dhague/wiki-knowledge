@@ -175,6 +175,7 @@ attachment, with no unzip, no server and no network.
 | `--single-file` | Write one self-contained HTML file instead of a directory tree |
 | `--out <path>` | Output directory — or, with `--single-file`, the output file (defaults: `web/`, or `wiki.html` at the vault root) |
 | `--raw` | Include `raw/` sources — markdown files render as pages, every other file is copied verbatim (multi-page only) |
+| `--no-css` | Omit the toolkit stylesheet and its links — a host app supplies its own CSS (multi-page only) |
 | `--force` | Overwrite a non-empty output directory (multi-page only) |
 | `--allow-dirty` | Export with uncommitted changes in the exported subtree |
 | `--title <title>` | Wiki title for this run only |

@@ -272,5 +272,8 @@ export function* renderAggregatePages(
   meta: ExportMeta,
   opts: ExportOptions = {},
 ): Generator<RenderedPage> {
-  yield* shellPages(renderAggregateParts(pages, meta, opts));
+  yield* shellPages(
+    renderAggregateParts(pages, meta, opts),
+    opts.noCss === true,
+  );
 }

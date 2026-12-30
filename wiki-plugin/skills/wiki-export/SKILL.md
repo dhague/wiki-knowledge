@@ -57,14 +57,14 @@ Every call below is `"$RUNTIME" "$ENCHIRIDION" <subcommand> <args...>`. If neith
 
    ```bash
    # Ordinary export: the get-started set is the skill's choice (step 6).
-   "$RUNTIME" "$ENCHIRIDION" export [--single-file] [--out <path>] [--raw] [--force] \
+   "$RUNTIME" "$ENCHIRIDION" export [--single-file] [--out <path>] [--raw] [--no-css] [--force] \
      [--allow-dirty] [--title "<title>"] \
      --starters \
        "wiki/concepts/foo.md=A good starting point for X" \
        "wiki/entities/bar.md"
 
    # Start-page export: step 5 was accepted, so --starters is omitted.
-   "$RUNTIME" "$ENCHIRIDION" export [--single-file] [--out <path>] [--raw] [--force] \
+   "$RUNTIME" "$ENCHIRIDION" export [--single-file] [--out <path>] [--raw] [--no-css] [--force] \
      [--allow-dirty] [--title "<title>"] \
      --start-page "wiki/home/home.md"
    ```
@@ -74,6 +74,8 @@ Every call below is `"$RUNTIME" "$ENCHIRIDION" <subcommand> <args...>`. If neith
    `--single-file` is replaced on re-run without `--force`; `--force` is for a multi-page target.
 
    `--raw` renders markdown raw files as pages and copies every other file under `raw/` verbatim (images, PDFs, office documents). Multi-page keeps those copies; `--single-file` has no second file to put them in, so it omits them and prints a warning naming them. When the vault's raw sources are mostly binaries, multi-page is the format that carries them.
+
+   `--no-css` omits the toolkit stylesheet — no `assets/style.css`, and no page links it — so a host app can style the exported pages with its own CSS. Whole-vault (multi-page) export only: beside `--single-file` it is a bad invocation (exit 2), because that mode inlines the stylesheet by design.
 
 8. **Offer to save the title and the start page.** Ask about each only when there is something to save: the title when step 2 found one, the start page when step 5 was accepted. On yes:
    ```bash
